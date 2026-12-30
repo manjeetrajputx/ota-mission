@@ -2,10 +2,22 @@
 
 A complete, offline-first, military-inspired Android study planner engineered specifically for **CDS OTA preparation**.
 
-## Download APK (v1.0.0)
+## Download APK (v1.1.0 – Latest)
 
-- **Direct Download:** [OTA-MISSION-v1.0.0-debug.apk](https://github.com/manjeetrajputx/ota-mission/raw/main/releases/OTA-MISSION-v1.0.0-debug.apk) (18 MB, Android 8.0+)
-- **SHA-256:** `a5b21ae1d2a9452de2b2e8a755562bb9527f8c1e252cc99076965e1e556301d4`
+- **Direct Download (v1.1.0):** [OTA-MISSION-v1.1.0-debug.apk](https://github.com/manjeetrajputx/ota-mission/raw/main/releases/OTA-MISSION-v1.1.0-debug.apk) (18 MB, Android 8.0+)
+- **SHA-256 (v1.1.0):** `9df2b8ae595c6371772b1ca3e4f801a5ee476f8572a7b609a1635806e64acc85`
+- **Previous Release (v1.0.0):** [OTA-MISSION-v1.0.0-debug.apk](https://github.com/manjeetrajputx/ota-mission/raw/main/releases/OTA-MISSION-v1.0.0-debug.apk)
+
+## Full Automatic Study Execution Mode (New in v1.1.0)
+
+- Automatically sets first activation date to the **next calendar day** after initial setup (configurable in **Settings**).
+- Auto-activates the daily timetable at **10:30 AM** every day offline without opening the app.
+- Schedules **5-minute advance warnings**, **exact session start alerts** (with Subject, Start/End Time, Duration, Today's Topic, and Question Target), and **completion + next-session announcements** 3 days ahead.
+- **Weekly GK Rotation (Mon–Sat):** History (Ancient/Medieval), Geography, Indian Polity, General Science, History (Modern India), Economy/Defence & Static GK.
+- **Auto Topic & PYQ Targets:** Rotates English Grammar topics, English Lecture drills, Current Affairs themes, and CDS PYQ practice sets daily.
+- **Sunday CDS OTA Mock Test Mode:** Automatically schedules English Paper (10:30 AM), Lunch/Reset (12:30 PM), GK Paper (1:30 PM), and Analysis & Error Log (3:30 PM).
+- **Planned vs Actual Separation:** Auto-planned sessions (`planned_sessions`) and notification delivery history (`notification_deliveries`) are logged separately from actual user study hours (`study_logs`).
+- **Full Control:** Disable automation, edit the timetable, or change activation date anytime in **Settings**.
 
 ## Overview
 

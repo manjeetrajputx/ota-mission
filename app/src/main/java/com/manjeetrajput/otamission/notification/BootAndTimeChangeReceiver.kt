@@ -32,6 +32,7 @@ class BootAndTimeChangeReceiver : BroadcastReceiver() {
                 app.repository.ensureSeeded()
                 NotificationHelper.ensureChannels(context)
                 app.timerEngine.restoreAndSyncState()
+                app.repository.recordPlannedSessionsForDate()
                 app.repository.recordMissedSessionsForToday()
                 AlarmScheduler.rescheduleAll(context, app.repository)
             } finally {

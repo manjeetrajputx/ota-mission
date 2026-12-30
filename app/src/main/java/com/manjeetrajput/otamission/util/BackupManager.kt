@@ -40,6 +40,11 @@ object BackupManager {
                 put("soundEnabled", settings.soundEnabled)
                 put("vibrationEnabled", settings.vibrationEnabled)
                 put("soundProfile", settings.soundProfile.name)
+                put("autoExecutionEnabled", settings.autoExecutionEnabled)
+                put("firstActivationDateKey", settings.firstActivationDateKey)
+                put("autoRotateTopicsEnabled", settings.autoRotateTopicsEnabled)
+                put("sundayMockEnabled", settings.sundayMockEnabled)
+                put("notifyDailyActivation", settings.notifyDailyActivation)
             }
         )
 
@@ -248,7 +253,12 @@ object BackupManager {
                     vibrationEnabled = s.optBoolean("vibrationEnabled", true),
                     soundProfile = runCatching { SoundProfile.valueOf(s.optString("soundProfile")) }
                         .getOrDefault(SoundProfile.DEFAULT),
-                    onboardingPermissionAsked = true
+                    onboardingPermissionAsked = true,
+                    autoExecutionEnabled = s.optBoolean("autoExecutionEnabled", true),
+                    firstActivationDateKey = s.optString("firstActivationDateKey", ""),
+                    autoRotateTopicsEnabled = s.optBoolean("autoRotateTopicsEnabled", true),
+                    sundayMockEnabled = s.optBoolean("sundayMockEnabled", true),
+                    notifyDailyActivation = s.optBoolean("notifyDailyActivation", true)
                 )
             }
         }

@@ -82,6 +82,8 @@ fun AnalyticsScreen(viewModel: OtaViewModel) {
 
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val allLogs by viewModel.allLogs.collectAsStateWithLifecycle()
+    val todayPlanned by viewModel.todayPlannedSessions.collectAsStateWithLifecycle()
+    val recentDeliveries by viewModel.recentDeliveries.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val nowMillis by viewModel.nowMillis.collectAsStateWithLifecycle()
 
@@ -235,7 +237,7 @@ fun AnalyticsScreen(viewModel: OtaViewModel) {
                     item {
                         TacticalCard {
                             Text(
-                                text = "No sessions recorded for today yet. Start a timer on the Home tab to begin tracking.",
+                                text = "No actual study sessions recorded yet today. Scheduled alerts alone never add fake study hours — start the timer or mark complete when you study.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = c.textSecondary
                             )
@@ -270,6 +272,130 @@ fun AnalyticsScreen(viewModel: OtaViewModel) {
                                     )
                                 }
                                 StatusBadge(text = log.status.label, color = statusColor)
+                            }
+                        }
+                    }
+                }
+
+                // Auto-Planned Schedule Records (strictly separate from actual study hours)
+                item {
+                    SectionHeader("Auto-Planned Schedule (${todayPlanned.size})")
+                }
+                if (todayPlanned.isEmpty()) {
+                    item {
+                        TacticalCard {
+                            Text(
+                                text = if (settings.autoExecutionEnabled && settings.firstActivationDateKey.isNotBlank() &&
+                                    TimeUtils.dateKeyFor(today) < settings.firstActivationDateKey
+                                ) {
+                                    "First autonomous activation is scheduled for ${settings.firstActivationDateKey} at 10:30 AM."
+                                } else {
+                                    "No auto-planned sessions recorded for today yet."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = c.textSecondary
+                            )
+                        }
+                    }
+                } else {
+                    items(todayPlanned, key = { "p_${it.id}" }) { p ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = c.surfaceElevated,
+                            border = BorderStroke(1.dp, c.border)
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = p.assignedSubject,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.5.sp),
+                                        color = c.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = TimeUtils.formatTimeRange(p.startMinutes, p.endMinutes),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 9.5.sp),
+                                        color = c.secondaryBrass
+                                    )
+                                }
+                                Text(
+                                    text = "Topic: ${p.assignedTopic}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.5.sp),
+                                    color = c.textSecondary
+                                )
+                                Text(
+                                    text = p.taskTarget,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
+                                    color = c.primaryBright
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Notification Delivery Audit Log
+                item {
+                    SectionHeader("Notification Delivery Log (${recentDeliveries.size})")
+                }
+                if (recentDeliveries.isEmpty()) {
+                    item {
+                        TacticalCard {
+                            Text(
+                                text = "Delivered session alerts will be recorded here automatically. Tap 'Send Test Notification' in Settings to preview.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = c.textMuted
+                            )
+                        }
+                    }
+                } else {
+                    items(recentDeliveries.take(15), key = { "d_${it.id}" }) { d ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = c.surface,
+                            border = BorderStroke(1.dp, c.border)
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = d.title,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp),
+                                        color = c.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = TimeUtils.formatLiveClock(d.deliveredAtMillis),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 9.sp),
+                                        color = c.textMuted
+                                    )
+                                }
+                                Text(
+                                    text = "${d.eventType} • ${d.assignedSubject} • ${d.dateKey}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
+                                    color = c.secondaryBrass
+                                )
+                                if (d.assignedTopic.isNotBlank()) {
+                                    Text(
+                                        text = d.assignedTopic,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
+                                        color = c.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }

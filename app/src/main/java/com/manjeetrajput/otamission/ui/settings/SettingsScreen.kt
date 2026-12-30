@@ -457,7 +457,7 @@ fun SettingsScreen(viewModel: OtaViewModel) {
                             color = c.textPrimary
                         )
                         Text(
-                            text = "Version 1.0.0 • 100% Offline CDS OTA Tactical Study Planner",
+                            text = "Version 1.1.0 • Autonomous Offline CDS OTA Study Planner",
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.5.sp),
                             color = c.textMuted
                         )

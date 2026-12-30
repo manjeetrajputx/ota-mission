@@ -71,8 +71,11 @@ import com.manjeetrajput.otamission.ui.components.StatusBadge
 import com.manjeetrajput.otamission.ui.components.TacticalCard
 import com.manjeetrajput.otamission.ui.theme.OtaTheme
 import com.manjeetrajput.otamission.util.AnalyticsCalculator
+import com.manjeetrajput.otamission.util.AssignedMission
+import com.manjeetrajput.otamission.util.DailyMissionPlanner
 import com.manjeetrajput.otamission.util.MotivationProvider
 import com.manjeetrajput.otamission.util.TimeUtils
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 @Composable
@@ -97,6 +100,24 @@ fun HomeScreen(viewModel: OtaViewModel) {
         sessions.filter { it.isEnabled && TimeUtils.isScheduledOn(it.daysMask, todayDate.dayOfWeek) }
             .sortedBy { it.startMinutes }
     }
+    val todayMissions = remember(todaySessions, todayDate, settings.autoRotateTopicsEnabled) {
+        todaySessions.map { DailyMissionPlanner.assignMissionFor(todayDate, it, settings.autoRotateTopicsEnabled) }
+    }
+    val activeMission = remember(todayMissions, activeSlot?.id) {
+        activeSlot?.let { slot -> todayMissions.firstOrNull { it.sessionId == slot.id } }
+    }
+    val todayGkSubject = remember(todayDate, settings.sundayMockEnabled) {
+        if (settings.sundayMockEnabled && todayDate.dayOfWeek == DayOfWeek.SUNDAY) {
+            "CDS OTA Full Mock Test"
+        } else {
+            DailyMissionPlanner.gkSubjectForDay(todayDate.dayOfWeek)
+        }
+    }
+    val todayKey = remember(todayDate) { TimeUtils.dateKeyFor(todayDate) }
+    val isAutomationArmedForToday = remember(settings.autoExecutionEnabled, settings.firstActivationDateKey, todayKey) {
+        settings.autoExecutionEnabled &&
+            DailyMissionPlanner.isAutomationActiveOn(todayKey, settings.firstActivationDateKey)
+    }
     val dailyStats = remember(todayDate, sessions, dashboardLogs, settings.dailyGoalMinutes) {
         AnalyticsCalculator.computeDaily(todayDate, sessions, dashboardLogs, settings.dailyGoalMinutes)
     }
@@ -106,11 +127,13 @@ fun HomeScreen(viewModel: OtaViewModel) {
 
     // Status badge in header
     val (headerBadge, headerColor) = when {
-        timerState.status == TimerStatus.RUNNING && timerState.sessionType == SessionType.STUDY -> "ON DUTY" to c.primaryBright
+        timerState.status == TimerStatus.RUNNING && timerState.sessionType == SessionType.STUDY -> "STUDYING" to c.primaryBright
         timerState.status == TimerStatus.RUNNING -> "RECOVERY" to c.secondaryBrass
         timerState.status == TimerStatus.PAUSED -> "PAUSED" to c.amber
-        activeSlot != null -> "SLOT LIVE" to c.primaryBright
-        else -> "STANDBY" to c.textMuted
+        isAutomationArmedForToday && activeSlot != null -> "AUTO LIVE" to c.primaryBright
+        isAutomationArmedForToday -> "AUTO ON" to c.secondaryBrass
+        activeSlot != null -> "SLOT NOW" to c.primaryBright
+        else -> "MANUAL" to c.textMuted
     }
 
     // Determine what the central Smart Timer card displays
@@ -118,12 +141,14 @@ fun HomeScreen(viewModel: OtaViewModel) {
     val liveElapsedMs = if (isTimerActive) timerState.elapsedMillisAt(nowMillis) else 0L
     val displayTitle = when {
         isTimerActive || timerState.status == TimerStatus.COMPLETED -> timerState.sessionTitle
+        activeMission != null -> activeMission.assignedSubject
         activeSlot != null -> activeSlot.title
         nextSlotPair != null -> nextSlotPair.first.title
         else -> "No Active Session"
     }
     val displaySubject = when {
         isTimerActive || timerState.status == TimerStatus.COMPLETED -> timerState.subjectName
+        activeMission != null -> activeMission.assignedTopic
         activeSlot != null -> activeSlot.subjectName
         nextSlotPair != null -> "Next: ${nextSlotPair.second} at ${TimeUtils.formatMinutesOfDay(nextSlotPair.first.startMinutes)}"
         else -> "Add sessions in Timetable"
@@ -288,7 +313,65 @@ fun HomeScreen(viewModel: OtaViewModel) {
             }
         }
 
-        // Smart Timer Hero Card
+        // Autonomous Daily Execution Status Banner
+        item {
+            val autoColor = when {
+                !settings.autoExecutionEnabled -> c.textMuted
+                isAutomationArmedForToday -> c.primaryBright
+                else -> c.secondaryBrass
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = autoColor.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, autoColor.copy(alpha = 0.45f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = when {
+                                !settings.autoExecutionEnabled -> "AUTONOMOUS MODE DISABLED"
+                                isAutomationArmedForToday -> "AUTONOMOUS SCHEDULE ACTIVE"
+                                else -> "FIRST ACTIVATION: ${settings.firstActivationDateKey}"
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp, letterSpacing = 0.9.sp),
+                            color = autoColor
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = when {
+                                !settings.autoExecutionEnabled -> "Enable in Settings for automatic daily timetable alerts."
+                                isAutomationArmedForToday -> "Today's GK: $todayGkSubject • Auto alerts armed (10:30 AM)"
+                                else -> "Starts automatically next calendar day at 10:30 AM • Today's GK: $todayGkSubject"
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.5.sp),
+                            color = c.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (settings.autoExecutionEnabled && !isAutomationArmedForToday) {
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = { viewModel.setFirstActivationDate(todayDate) },
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, c.secondaryBrass),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text("START TODAY", style = MaterialTheme.typography.labelMedium.copy(fontSize = 9.sp), color = c.secondaryBrass)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Smart Timer / Scheduled Countdown Hero Card
         item {
             TacticalCard(borderColor = ringAccent.copy(alpha = 0.45f)) {
                 Row(
@@ -298,9 +381,15 @@ fun HomeScreen(viewModel: OtaViewModel) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isTimerActive) "SMART TIMER ACTIVE" else if (activeSlot != null) "CURRENT SESSION" else "UPCOMING SESSION",
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp),
-                            color = c.secondaryBrass
+                            text = if (isTimerActive) {
+                                "STUDY TIMER RUNNING (LOGGING ACTUAL TIME)"
+                            } else if (activeSlot != null) {
+                                "TIMETABLE COUNTDOWN (NOT RECORDING YET)"
+                            } else {
+                                "UPCOMING SCHEDULED SESSION"
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 9.5.sp),
+                            color = if (isTimerActive) c.primaryBright else c.secondaryBrass
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
@@ -316,16 +405,26 @@ fun HomeScreen(viewModel: OtaViewModel) {
                             } else displaySubject,
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
                             color = c.textSecondary,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (activeMission != null && !isTimerActive) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = activeMission.taskTarget,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                                color = c.secondaryBrass,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     StatusBadge(
                         text = when (timerState.status) {
-                            TimerStatus.RUNNING -> "Running"
+                            TimerStatus.RUNNING -> "Tracking"
                             TimerStatus.PAUSED -> "Paused"
                             TimerStatus.COMPLETED -> "Done"
-                            TimerStatus.IDLE -> if (activeSlot != null) "Now" else "Ready"
+                            TimerStatus.IDLE -> if (activeSlot != null) "Auto" else "Ready"
                         },
                         color = ringAccent
                     )

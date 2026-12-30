@@ -19,7 +19,13 @@ data class UserSettings(
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
     val soundProfile: SoundProfile = SoundProfile.DEFAULT,
-    val onboardingPermissionAsked: Boolean = false
+    val onboardingPermissionAsked: Boolean = false,
+    // Full Automatic Study Execution Mode
+    val autoExecutionEnabled: Boolean = true,
+    val firstActivationDateKey: String = "", // Set to next calendar day after initial setup
+    val autoRotateTopicsEnabled: Boolean = true,
+    val sundayMockEnabled: Boolean = true,
+    val notifyDailyActivation: Boolean = true
 )
 
 data class PersistedTimerState(

@@ -20,6 +20,7 @@ class StudyMaintenanceWorker(
             val app = applicationContext as OtaMissionApp
             app.repository.ensureSeeded()
             app.timerEngine.syncTick()
+            app.repository.recordPlannedSessionsForDate()
             app.repository.recordMissedSessionsForToday()
             AlarmScheduler.rescheduleAll(applicationContext, app.repository)
             Result.success()

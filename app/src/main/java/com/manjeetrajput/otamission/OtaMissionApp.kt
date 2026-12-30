@@ -42,6 +42,7 @@ class OtaMissionApp : Application() {
         appScope.launch {
             repository.ensureSeeded()
             timerEngine.restoreAndSyncState()
+            repository.recordPlannedSessionsForDate()
             repository.recordMissedSessionsForToday()
             AlarmScheduler.rescheduleAll(this@OtaMissionApp, repository)
         }

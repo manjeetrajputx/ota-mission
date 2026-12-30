@@ -185,4 +185,57 @@ class OtaMissionUnitTest {
         assertEquals("01:02:03", TimeUtils.formatCountdown((3600 + 120 + 3) * 1000L))
         assertEquals("4h 45m", TimeUtils.formatMinutesShort(285))
     }
+
+    @Test
+    fun dailyMissionPlanner_rotatesGkSubjectsAcrossWeek() {
+        val monday = LocalDate.of(2026, 12, 28) // Monday
+        val gkSlot = defaultSessions[3] // General Knowledge 12:15 – 1:15
+
+        val monMission = com.manjeetrajput.otamission.util.DailyMissionPlanner.assignMissionFor(monday, gkSlot, true)
+        val tueMission = com.manjeetrajput.otamission.util.DailyMissionPlanner.assignMissionFor(monday.plusDays(1), gkSlot, true)
+        val wedMission = com.manjeetrajput.otamission.util.DailyMissionPlanner.assignMissionFor(monday.plusDays(2), gkSlot, true)
+        val thuMission = com.manjeetrajput.otamission.util.DailyMissionPlanner.assignMissionFor(monday.plusDays(3), gkSlot, true)
+        val friMission = com.manjeetrajput.otamission.util.DailyMissionPlanner.assignMissionFor(monday.plusDays(4), gkSlot, true)
+        val satMission = com.manjeetrajput.otamission.util.DailyMissionPlanner.assignMissionFor(monday.plusDays(5), gkSlot, true)
+
+        assertTrue(monMission.assignedSubject.contains("History"))
+        assertEquals("Geography", tueMission.assignedSubject)
+        assertEquals("Indian Polity", wedMission.assignedSubject)
+        assertEquals("General Science", thuMission.assignedSubject)
+        assertTrue(friMission.assignedSubject.contains("Modern"))
+        assertTrue(satMission.assignedSubject.contains("Defence"))
+        assertTrue(monMission.taskTarget.isNotBlank())
+        assertTrue(wedMission.assignedTopic.isNotBlank())
+    }
+
+    @Test
+    fun dailyMissionPlanner_assignsGrammarAndPyqTargetsAndSundayMocks() {
+        val wed = LocalDate.of(2026, 12, 30)
+        val grammarSlot = defaultSessions[0]
+        val pyqSlot = defaultSessions[7]
+
+        val grammar = com.manjeetrajput.otamission.util.DailyMissionPlanner.assignMissionFor(wed, grammarSlot, true)
+        assertEquals("English Grammar", grammar.assignedSubject)
+        assertTrue(grammar.assignedTopic.isNotBlank())
+        assertTrue(grammar.taskTarget.contains("Target:"))
+
+        val pyq = com.manjeetrajput.otamission.util.DailyMissionPlanner.assignMissionFor(wed, pyqSlot, true)
+        assertTrue(pyq.assignedSubject.contains("PYQ"))
+        assertTrue(pyq.taskTarget.contains("Target:"))
+
+        val sunday = LocalDate.of(2027, 1, 3)
+        val mockSlots = com.manjeetrajput.otamission.util.DailyMissionPlanner.sundayMockSlots(sunday)
+        assertEquals(4, mockSlots.size)
+        assertTrue(mockSlots[0].title.contains("English Paper"))
+        assertTrue(mockSlots[2].title.contains("GK Paper"))
+        assertTrue(mockSlots[3].title.contains("Analysis"))
+    }
+
+    @Test
+    fun firstActivationDate_startsOnNextCalendarDay() {
+        val activation = "2026-12-31"
+        assertEquals(false, com.manjeetrajput.otamission.util.DailyMissionPlanner.isAutomationActiveOn("2026-12-30", activation))
+        assertEquals(true, com.manjeetrajput.otamission.util.DailyMissionPlanner.isAutomationActiveOn("2026-12-31", activation))
+        assertEquals(true, com.manjeetrajput.otamission.util.DailyMissionPlanner.isAutomationActiveOn("2027-01-01", activation))
+    }
 }

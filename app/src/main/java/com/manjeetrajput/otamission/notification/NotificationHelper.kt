@@ -48,6 +48,13 @@ object NotificationHelper {
     const val EXTRA_TIME_RANGE = "extra_time_range"
     const val EXTRA_DURATION_MIN = "extra_duration_min"
     const val EXTRA_SESSION_TYPE = "extra_session_type"
+    const val EXTRA_SUBJECT = "extra_subject"
+    const val EXTRA_TOPIC = "extra_topic"
+    const val EXTRA_TASK_TARGET = "extra_task_target"
+    const val EXTRA_START_TIME = "extra_start_time"
+    const val EXTRA_END_TIME = "extra_end_time"
+    const val EXTRA_IS_SUNDAY_MOCK = "extra_is_sunday_mock"
+    const val EXTRA_PLAN_KEY = "extra_plan_key"
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

@@ -7,6 +7,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.manjeetrajput.otamission.OtaMissionApp
 import com.manjeetrajput.otamission.data.entity.CustomReminderEntity
+import com.manjeetrajput.otamission.data.entity.NotificationDeliveryEntity
+import com.manjeetrajput.otamission.data.entity.PlannedSessionEntity
 import com.manjeetrajput.otamission.data.entity.StudyLogEntity
 import com.manjeetrajput.otamission.data.entity.SubjectEntity
 import com.manjeetrajput.otamission.data.entity.TimetableSessionEntity
@@ -16,6 +18,7 @@ import com.manjeetrajput.otamission.data.prefs.UserSettings
 import com.manjeetrajput.otamission.notification.AlarmScheduler
 import com.manjeetrajput.otamission.notification.NotificationHelper
 import com.manjeetrajput.otamission.util.BackupManager
+import com.manjeetrajput.otamission.util.DailyMissionPlanner
 import com.manjeetrajput.otamission.util.PdfReportExporter
 import com.manjeetrajput.otamission.util.TimeUtils
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +35,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 class OtaViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -60,10 +64,19 @@ class OtaViewModel(application: Application) : AndroidViewModel(application) {
     val allLogs: StateFlow<List<StudyLogEntity>> = repo.allLogsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val recentDeliveries: StateFlow<List<NotificationDeliveryEntity>> = repo.recentDeliveriesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val todayDashboardLogs: StateFlow<List<StudyLogEntity>> = _nowMillis
         .map { TimeUtils.dateKeyFromMillis(it) }
         .flatMapLatest { dateKey -> repo.observeDashboardLogs(dateKey) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val todayPlannedSessions: StateFlow<List<PlannedSessionEntity>> = _nowMillis
+        .map { TimeUtils.dateKeyFromMillis(it) }
+        .flatMapLatest { dateKey -> repo.observePlannedForDate(dateKey) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val timerState: StateFlow<PersistedTimerState> = timerEngine.timerState
@@ -72,6 +85,7 @@ class OtaViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.ensureSeeded()
             timerEngine.restoreAndSyncState()
+            repo.recordPlannedSessionsForDate()
             repo.recordMissedSessionsForToday()
             AlarmScheduler.rescheduleAll(app, repo)
         }
@@ -224,32 +238,71 @@ class OtaViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Settings & Notifications ---
+    // --- Settings & Autonomous Execution ---
     fun updateSettings(transform: (UserSettings) -> UserSettings) {
         viewModelScope.launch {
             repo.updateSettings(transform)
+            repo.recordPlannedSessionsForDate(LocalDate.now())
+            repo.recordPlannedSessionsForDate(LocalDate.now().plusDays(1))
             AlarmScheduler.rescheduleAll(app, repo)
+        }
+    }
+
+    fun setFirstActivationDate(date: LocalDate) {
+        val key = TimeUtils.dateKeyFor(date)
+        viewModelScope.launch {
+            repo.updateSettings { it.copy(firstActivationDateKey = key, autoExecutionEnabled = true) }
+            repo.recordPlannedSessionsForDate(date)
+            AlarmScheduler.rescheduleAll(app, repo)
+            emitMessage("Autonomous timetable starts on $key")
         }
     }
 
     fun sendTestNotification() {
         viewModelScope.launch {
             val s = repo.getSettings()
+            val today = LocalDate.now()
+            val sampleSession = repo.getEnabledSessions().firstOrNull { it.sessionType == SessionType.STUDY }
+            val mission = if (sampleSession != null) {
+                DailyMissionPlanner.assignMissionFor(today, sampleSession, s.autoRotateTopicsEnabled)
+            } else null
+
+            val subject = mission?.assignedSubject ?: DailyMissionPlanner.gkSubjectForDay(today.dayOfWeek)
+            val topic = mission?.assignedTopic ?: "Spotting Errors — Subject-Verb Agreement"
+            val target = mission?.taskTarget ?: "Target: 25 Spotting Errors Qs + revise 5 core rules"
+            val timeRange = if (mission != null) {
+                TimeUtils.formatTimeRange(mission.startMinutes, mission.endMinutes)
+            } else "10:30 AM – 11:00 AM"
+            val durationMin = mission?.durationMinutes ?: 30
+            val headline = "$subject Starting Now! (Test Alert)"
+
             NotificationHelper.postRichAlert(
                 context = app,
                 settings = s,
                 notificationId = NotificationHelper.NOTIF_ID_TEST,
-                headline = "English Lecture Starting Now! (Test Alert)",
+                headline = headline,
                 bodyLines = listOf(
-                    "Allocated Duration: 60 Minutes",
-                    "Time: 11:00 AM – 12:00 PM",
-                    "Smart notification system is operational."
+                    "Subject: $subject",
+                    "Time: $timeRange",
+                    "Allocated Duration: $durationMin Minutes",
+                    "Today's Topic: $topic",
+                    "Target: $target"
                 ),
                 isBreak = false
             )
+            repo.recordNotificationDelivery(
+                dedupKey = "TEST_${System.currentTimeMillis()}",
+                dateKey = TimeUtils.dateKeyFor(today),
+                eventType = "TEST_ALERT",
+                title = headline,
+                assignedSubject = subject,
+                assignedTopic = topic,
+                taskTarget = target,
+                timeRange = timeRange
+            )
             emitMessage(
                 if (NotificationHelper.hasNotificationPermission(app)) {
-                    "Test notification dispatched"
+                    "Rich autonomous test notification dispatched & logged"
                 } else {
                     "Notification permission not granted yet"
                 }
@@ -259,9 +312,11 @@ class OtaViewModel(application: Application) : AndroidViewModel(application) {
 
     fun rescheduleAlarmsNow() {
         viewModelScope.launch {
+            repo.recordPlannedSessionsForDate(LocalDate.now())
+            repo.recordPlannedSessionsForDate(LocalDate.now().plusDays(1))
             repo.recordMissedSessionsForToday()
             AlarmScheduler.rescheduleAll(app, repo)
-            emitMessage("All alarms synced with timetable")
+            emitMessage("Autonomous schedule & alarms synced")
         }
     }
 

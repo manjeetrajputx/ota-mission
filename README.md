@@ -2,6 +2,11 @@
 
 A complete, offline-first, military-inspired Android study planner engineered specifically for **CDS OTA preparation**.
 
+## Download APK (v1.0.0)
+
+- **Direct Download:** [OTA-MISSION-v1.0.0-debug.apk](https://github.com/manjeetrajputx/ota-mission/raw/main/releases/OTA-MISSION-v1.0.0-debug.apk) (18 MB, Android 8.0+)
+- **SHA-256:** `a5b21ae1d2a9452de2b2e8a755562bb9527f8c1e252cc99076965e1e556301d4`
+
 ## Overview
 
 - **App Name:** OTA MISSION
